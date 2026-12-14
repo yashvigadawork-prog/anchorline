@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+/* Purple is the brand, lime is a card fill only (never "gain"). Gains are emerald and losses red. */
+:root {
+  --bg: #ffffff; --surface: #f6f4fd; --surface-2: #ebe7fa; --border: #ded9f0; --text: #14111f; --muted: #575270;
+  --accent: #5524d6; --brand: #6a35ee; --lime: #cdf34b; --lime-ink: #17210a; --deep: #14111f; --deep-muted: #b9b3d3;
+  --spy: #8b86a3; --gain: #08744d; --loss: #bd1f3d;
+  --warn-fg: #7c5000; --warn-bg: #fff1c9; --info-fg: #3f1aa8; --info-bg: #ece6ff; --loss-bg: #fde8ec;
+ --shadow: 0 1px 2px rgb(30 15 70 / 0.06), 0 10px 28px -14px rgb(30 15 70 / 0.22);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #08070d; --surface: #13111c; --surface-2: #1d1a2b; --border: #2a263c; --text: #f2f0fb; --muted: #a8a3bf;
+    --accent: #b69cff; --brand: #6a35ee; --deep: #1b1729; --spy: #77728f; --gain: #3fdc97; --loss: #ff7388;
+    --warn-fg: #f6c768; --warn-bg: #33260b; --info-fg: #c9b8ff; --info-bg: #1f1840; --loss-bg: #3a1420;
+ --shadow: 0 14px 34px -18px rgb(0 0 0 / 0.8);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #08070d; --surface: #13111c; --surface-2: #1d1a2b; --border: #2a263c; --text: #f2f0fb; --muted: #a8a3bf;
+  --accent: #b69cff; --brand: #6a35ee; --deep: #1b1729; --spy: #77728f; --gain: #3fdc97; --loss: #ff7388;
+  --warn-fg: #f6c768; --warn-bg: #33260b; --info-fg: #c9b8ff; --info-bg: #1f1840; --loss-bg: #3a1420;
+ --shadow: 0 14px 34px -18px rgb(0 0 0 / 0.8);
+}
+
+@theme inline {
+  --color-bg: var(--bg); --color-surface: var(--surface); --color-surface-2: var(--surface-2); --color-line: var(--border);
+  --color-ink: var(--text); --color-muted: var(--muted); --color-accent: var(--accent); --color-brand: var(--brand);
+  --color-lime: var(--lime); --color-lime-ink: var(--lime-ink); --color-deep: var(--deep); --color-deep-muted: var(--deep-muted);
+  --color-gain: var(--gain); --color-loss: var(--loss);
+  --font-sans: var(--font-body), system-ui, sans-serif;
+  --font-display: var(--font-head), system-ui, sans-serif;
+  --font-mono: var(--font-body), system-ui, sans-serif;
+}
+
+html { scroll-behavior: smooth; }
+/* Layered so utility classes such as no-underline can override. */
+@layer base {
+  body {
+    color: var(--text); font-family: var(--font-body), system-ui, sans-serif; line-height: 1.5; font-size: 1rem;
+    background-color: var(--bg);
+  }
+  h1, h2, h3, .display { font-family: var(--font-head), system-ui, sans-serif; letter-spacing: -0.02em; text-wrap: balance; }
+  a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+}
+.num, td.num, .font-mono { font-variant-numeric: tabular-nums; line-height: 1.2; }
+::selection { background: var(--brand); color: #fff; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+input, select { accent-color: var(--brand); caret-color: var(--brand); }
+* { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+button, summary, .tap { min-height: 44px; min-width: 44px; }
+
+@layer components {
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 18px; box-shadow: var(--shadow); }
+  @media (min-width: 640px) { .card { padding: 26px; } }
+  /* A tile sits inside a card: tint only, no second border or shadow. */
+  .tile { background: var(--surface-2); border-radius: 18px; padding: 16px; }
+  .card-deep { background: linear-gradient(140deg, var(--deep) 45%, #2c1673); color: #fff; border: 1px solid rgb(255 255 255 / 0.09); border-radius: 28px; padding: 22px; box-shadow: var(--shadow); }
+  .card-brand { background: var(--brand); color: #fff; border-radius: 24px; padding: 22px; box-shadow: var(--shadow); }
+  .card-lime { --art: var(--lime-ink); background: var(--lime); color: var(--lime-ink); border-radius: 24px; padding: 22px; box-shadow: var(--shadow); }
+  .card-deep a, .card-brand a { color: #fff; }
+  .card-lime a { color: var(--lime-ink); }
+  /* Inside the dark balance card the dark-mode gain and loss colours are the readable ones. */
+  .card-deep { --gain: #4ee6a4; --loss: #ff8598; --muted: var(--deep-muted); --text: #fff; --border: rgb(255 255 255 / 0.16); --accent: #cdb9ff; --spy: #9d97b8; }
+
+  .chip-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); text-decoration: none; white-space: nowrap; font-size: 0.9375rem; transition: background-color 150ms, color 150ms; }
+  .chip-link:hover { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 18px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); cursor: pointer; font: inherit; }
+  .btn:hover { border-color: var(--brand); }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  .tab { border: 0; border-radius: 999px; padding: 0 18px; background: transparent; color: var(--muted); cursor: pointer; font: inherit; }
+  .tab[aria-pressed="true"], .tab[aria-selected="true"] { background: var(--brand); color: #fff; }
+}
+
+.theme-dark-only { display: none; }
+:root[data-theme="dark"] .theme-dark-only { display: inline-flex; }
+:root[data-theme="dark"] .theme-light-only { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-dark-only { display: inline-flex; }
+  :root:not([data-theme="light"]) .theme-light-only { display: none; }
+}
+
+/* Motion. Everything is visible without it; reduced-motion users get none. */
+@media (prefers-reduced-motion: no-preference) {
+  .rise { animation: rise 600ms cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+  .wipe { animation: wipe 1200ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  .grow-y { transform-origin: bottom; animation: growy 800ms cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+  .grow-x { transform-origin: left; animation: growx 900ms cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+  .sweep { animation: sweep 1100ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  .pulse { animation: pulse 1.8s ease-out infinite; }
+  .lift { transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .lift:hover { transform: translateY(-4px); }
+  .float { animation: float 5s ease-in-out infinite alternate; }
+}
+@keyframes rise { from { transform: translateY(16px); } }
+@keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes growy { from { transform: scaleY(0); } }
+@keyframes growx { from { transform: scaleX(0); } }
+@keyframes sweep { from { stroke-dasharray: 0 100; } }
+@keyframes pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 60%, transparent); } to { box-shadow: 0 0 0 7px transparent; } }
+@keyframes float { to { transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Tables: normal on desktop, stacked cards on phones (UX_SPEC section 9). */
+table.data { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+table.data caption { text-align: left; color: var(--muted); font-size: 0.8125rem; padding-bottom: 8px; }
+table.data th { text-align: left; font-weight: 600; color: var(--muted); font-size: 0.8125rem; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
+table.data td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+table.data tbody tr { transition: background-color 150ms; }
+table.data tbody tr:hover { background: color-mix(in srgb, var(--brand) 6%, transparent); }
+.scroll-x { overflow-x: auto; }
+@media (max-width: 719px) {
+  table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+  table.stack tr { border-radius: 18px; padding: 10px 14px; margin-bottom: 12px; background: var(--surface-2); }
+  table.stack td { border: 0; padding: 4px 0; display: flex; justify-content: space-between; gap: 16px; text-align: right; overflow-wrap: anywhere; }
+  table.stack td::before { content: attr(data-label); color: var(--muted); font-size: 0.8125rem; text-align: left; flex: none; }
+  table.stack td.wide { display: block; text-align: left; }
+  table.stack td.wide::before { display: block; }
+}
+@media (max-width: 640px) {
+  table.stack caption { display: block; }
+}

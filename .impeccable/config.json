@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "createdAt": "2026-12-13T20:25:57.721Z",
+        "reason": "Assistant: report is an email; Arial is the safe email-client font, not a web design choice"
+      }
+    ]
+  }
+}

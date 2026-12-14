@@ -1,0 +1,19 @@
+# secrets
+.env
+.env*.local
+
+# dependencies and build output
+node_modules
+.next
+out
+coverage
+*.log
+.vercel
+test-results
+playwright-report
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+/build
+npm-debug.log*
+*.pem
