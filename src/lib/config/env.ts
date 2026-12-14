@@ -143,6 +143,7 @@ const envSchema = z.object({
   IMAP_PORT: optPort,
   MAIL_IGNORE_BEFORE: optTimestamp,
   REPORT_TO_EMAIL: optEmail,
+  REPORT_TO_EMAIL_TEST: optEmail, // optional; see recipients() in email/gmail.ts
   KARTHIK_SENDER_EMAIL: optEmail,
   ADMIN_ALERT_EMAIL: optEmail,
   TAVILY_API_KEY: optText,

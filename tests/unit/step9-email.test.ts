@@ -1,3 +1,4 @@
+import { recipients } from "@/lib/email/gmail";
 // Step 9: sender checks, mailbox safeguards, confirmation protocol, reminders, report. SimMailer + scripted AI + in-memory Postgres.
 import { describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
@@ -260,5 +261,13 @@ describe("[Yashvi 14 Dec] a weakly verified sender may only tighten rules", () =
       w.mail(env({ auth: { spf: "none", dkim: "none", dmarc: "none" } }, 2), `YES ${open[0].ref_code}`); await emailIntakeHandler(w.run(), w.deps);
       expect((await w.db.select().from(s.pending_confirmations))[0].status).toBe("pending");
     }
+  });
+});
+
+describe("test address", () => {
+  const env = { REPORT_TO_EMAIL: "group@example.com", KARTHIK_SENDER_EMAIL: "karthik@example.com", ADMIN_ALERT_EMAIL: "admin@example.com" };
+  it("takes all group mail while set, and nothing once removed", () => {
+    expect(recipients({ ...env, REPORT_TO_EMAIL_TEST: "me@example.com" } as never)).toEqual({ report: "me@example.com", karthik: "me@example.com", admin: "admin@example.com" });
+    expect(recipients(env as never)).toEqual({ report: "group@example.com", karthik: "karthik@example.com", admin: "admin@example.com" });
   });
 });

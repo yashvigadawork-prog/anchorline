@@ -15,10 +15,16 @@ export function newTextOf(text: string): string {
   return (cut === -1 ? lines : lines.slice(0, cut)).join("\n").trim().slice(0, 4000);
 }
 
+/** While REPORT_TO_EMAIL_TEST is set, everything meant for Karthik's group goes there instead. Remove it to go live. */
+export function recipients(env: Env) {
+  const test = env.REPORT_TO_EMAIL_TEST;
+  return { report: test ?? env.REPORT_TO_EMAIL, karthik: test ?? env.KARTHIK_SENDER_EMAIL, admin: env.ADMIN_ALERT_EMAIL } as const;
+}
+
 export function createGmailMailer(env: Env): Mailer {
   const user = env.SYSTEM_EMAIL_ADDRESS, pass = env.SYSTEM_EMAIL_APP_PASSWORD;
   if (!user || !pass || !env.SMTP_HOST || !env.IMAP_HOST) throw new Error("Mail settings are incomplete.");
-  const to = { report: env.REPORT_TO_EMAIL, karthik: env.KARTHIK_SENDER_EMAIL, admin: env.ADMIN_ALERT_EMAIL } as const;
+  const to = recipients(env);
   const imap = () => new ImapFlow({ host: env.IMAP_HOST!, port: env.IMAP_PORT ?? 993, secure: true, auth: { user, pass }, logger: false });
   return {
     async send(msg: OutgoingEmail) {
