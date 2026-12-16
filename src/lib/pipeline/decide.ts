@@ -95,6 +95,8 @@ export async function proposeStage(run: JobRun, deps: JobDeps, cycleId: number, 
   if (cands.length === 0) return none(false, "No candidate passed the checks today.");
   if (!llm) return none(true, "AI unavailable: no new entries.");
   const held = await db.select().from(trades).where(inArray(trades.status, ["open", "closing"]));
+  // a remade plan must not reuse a code from the same day (trade_code is unique)
+  const taken = (await db.select({ c: trades.trade_code }).from(trades)).filter((r) => r.c.startsWith(`T${run.tradingDate.replaceAll("-", "")}_`)).length;
   const open = held.length, completed = (await db.select({ s: trades.status }).from(trades)).filter((r) => r.s === "closed").length;
   const p = getPrompt("decision_maker");
   const input = {
@@ -125,7 +127,7 @@ export async function proposeStage(run: JobRun, deps: JobDeps, cycleId: number, 
     }
     const tier = c.maxTier === "B" && e.conviction_tier === "A" ? "B" : e.conviction_tier;
     entries.push({
-      proposal: { tradeCode: `T${dateCode}_${entries.length + 1}`, ticker: c.ticker, tier, quantScore: c.score, primaryEventId: c.eventId, newsUrl: c.url, linkVerified: c.linkOk, decisionPrice: c.price, trustUsed: c.trust, compliance },
+      proposal: { tradeCode: `T${dateCode}_${taken + entries.length + 1}`, ticker: c.ticker, tier, quantScore: c.score, primaryEventId: c.eventId, newsUrl: c.url, linkVerified: c.linkOk, decisionPrice: c.price, trustUsed: c.trust, compliance },
       reason: `${e.thesis} Why not priced in: ${e.why_not_priced_in} Exit plan: ${e.exit_plan} Risks: ${e.main_risks.join("; ")}`,
       supportingEventIds: [], sector: c.sector, decisionCallId: Number(r.callId) || 0,
     } as PlannedEntry);

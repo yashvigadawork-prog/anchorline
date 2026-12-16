@@ -53,7 +53,8 @@ async function main() {
 
   const fire = async (at: Date) => {
     for (const name of dueAt(at)) {
-      const r = await runJob(name, undefined, deps);
+      // one failed job (e.g. a database blip) must not stop the schedule
+      const r = await runJob(name, undefined, deps).catch((e) => ({ status: "error", error: redact(e instanceof Error ? e.message : String(e)).slice(0, 200) }));
       console.log(`${at.toISOString().slice(0, 16)}Z ${name}: ${JSON.stringify(r)}`);
     }
   };

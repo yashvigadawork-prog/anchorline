@@ -5,6 +5,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { freshDb } from "./_db-test-utils";
 import * as schema from "@/lib/db/schema";
 import { seed } from "@/lib/db/seed";
+import { createFakeClock } from "@/lib/market/clock";
 import { readBrakes } from "@/lib/config/env";
 import { classifyChange } from "@/lib/rules/change";
 import { checkCeilings, mergeParams } from "@/lib/rules/derive";
@@ -84,7 +85,7 @@ describe("QA tiers (policy section 1 boundary examples)", () => {
 describe("QA rule-version loader on in-memory Postgres", () => {
   let db: any; let client: PGlite; // eslint-disable-line @typescript-eslint/no-explicit-any
   const t0 = new Date("2026-12-14T15:00:00Z");
-  beforeAll(async () => { ({ db, client } = await freshDb()); await seed(db); });
+  beforeAll(async () => { ({ db, client } = await freshDb()); await seed(db, createFakeClock(new Date("2026-12-14T00:00:00Z"))); });
   afterAll(() => client.close());
   const count = async () => (await db.select().from(schema.rule_versions)).length;
 
