@@ -37,7 +37,7 @@ When a trade closes, the trust score of the news source behind it moves up or do
 ## Where things stand (16 December 2026)
 - The system runs online. No trade has completed yet: the one candidate on 16 December was cancelled because its price had risen more than 3% before the order.
 - With no closed trade yet, the learning step has had nothing to learn from.
-- Daily reports currently go to a test address.
+- Since 16 December, daily reports go to the report address for the group, not a test address.
 - Automated tests cover the rules using simulated broker, AI and email. A full simulated week, a real-AI quality evaluation and a live end-to-end email rule change have not been run.
 
 ## Plain statement about the AI service
