@@ -22,6 +22,7 @@ beforeAll(async () => {
   ]);
   await f.db.insert(s.brake_events).values([{ brake: "auditor" }, { brake: "halt" }, { brake: "other", reset_at: t1 }]);
   await client.query("insert into emails (direction, message_id, category, verification, from_addr, body) values ('inbound','m1','question','verified','k@x.com','PRIVATE BODY')");
+  await client.query("insert into emails (direction, message_id, category, verification, from_domain, received_at) values ('inbound','m2','other_sender','other_sender','shop.test','2026-12-14T10:00:00Z'), ('inbound','m3','rule_change','verified','old.test','2026-12-09T13:00:00Z')");
   await client.exec(readFileSync("src/lib/db/readonly-role.sql", "utf8"));
   await client.exec("set role anchorline_readonly");
   db = f.db as unknown as RoDb;
@@ -52,6 +53,7 @@ describe("sections as the read-only role", () => {
   it("email log has domain and category only", async () => {
     const rows = await SECTIONS.emails(db);
     expect(JSON.stringify(rows)).not.toMatch(/PRIVATE BODY|k@x\.com/);
+    expect(JSON.stringify(rows)).not.toMatch(/shop\.test|old\.test/); // other senders and pre-setup test rows stay off the public page
   });
 });
 

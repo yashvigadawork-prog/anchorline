@@ -285,7 +285,7 @@ export default function KarthikPage() {
               )}
             </Section>
 
-            <Section id="emails" icon="mail" title="Email log" k="emails" help="Sender domain only. Message text is never shown.">
+            <Section id="emails" icon="mail" title="Email log" k="emails" help="The system's own mail and mail from the verified sender. Sender domain only, never the message text.">
               {(rows) => (
                 <DataTable caption="Email log, newest first" empty="No emails yet." rowKey={(r) => r.id} rows={rows}
                   cols={[

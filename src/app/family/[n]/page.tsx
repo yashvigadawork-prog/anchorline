@@ -81,7 +81,7 @@ export default async function FamilyPage({ params }: PageProps<"/family/[n]">) {
 
               <div>
                 <h2 className="mb-2 text-2xl font-semibold">Recent decisions</h2>
-                {f.decisions.length === 0 ? <EmptyState>No trades yet. The pilot starts on 14 Dec 2026. The first trades appear here after the 6:00 pm IST planning run.</EmptyState> : (
+                {f.decisions.length === 0 ? <EmptyState>No trades yet. New plans are made at 6:00 pm IST on US trading days.</EmptyState> : (
                   <ol className="space-y-3">
                     {f.decisions.map((d, i) => (
                       <li key={d.code} className="tile rise flex gap-3" style={{ "--i": i } as React.CSSProperties}>

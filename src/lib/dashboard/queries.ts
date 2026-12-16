@@ -208,7 +208,7 @@ export async function getSkipped(db: RoDb): Promise<Skipped[]> {
     .from(s.risk_events).orderBy(desc(s.risk_events.at)).limit(500);
   return evs.map((e) => {
     const r = risks.find((x) => x.ticker === e.ticker && istKey(x.at) === istKey(e.at));
-    return { ...e, reason: r ? `${r.rule}${r.detail ? `: ${r.detail}` : ""}` : "No stop reason was recorded." };
+    return { ...e, reason: r ? `${r.rule}${r.detail ? `: ${r.detail}` : ""}` : "Not picked for a trade." };
   });
 }
 
@@ -252,7 +252,9 @@ export async function getEmails(db: RoDb) {
   return db.select({
     id: s.emails.id, at: s.emails.received_at, sentAt: s.emails.sent_at, direction: s.emails.direction, domain: s.emails.from_domain,
     category: s.emails.category, verification: s.emails.verification, action: s.emails.action_taken,
-  }).from(s.emails).where(sql`${s.emails.from_domain} is distinct from 'example.org'`).orderBy(desc(s.emails.received_at)).limit(100);
+  }).from(s.emails)
+    // Public page: other senders would expose a personal inbox; rows before mailbox setup (11 Dec 2026) are test leftovers.
+    .where(sql`${s.emails.from_domain} is distinct from 'example.org' AND ${s.emails.category} <> 'other_sender' AND ${s.emails.received_at} >= '2026-12-11T00:00:00Z'`).orderBy(desc(s.emails.received_at)).limit(100);
 }
 
 export async function getPending(db: RoDb) {

@@ -59,7 +59,7 @@ export function TradesTable({ trades }: { trades: TradeRow[] }) {
   const statuses = useMemo(() => [...new Set(trades.map((t) => t.status))].sort(), [trades]);
   const shown = trades.filter((t) => (!day || (t.entryAt && istKey(t.entryAt) === day)) && (!status || t.status === status) && (!ticker || t.ticker.toLowerCase().includes(ticker.trim().toLowerCase())));
 
-  if (trades.length === 0) return <p className="rounded-2xl border border-dashed border-line p-4 text-muted">No trades yet. The pilot starts on 14 Dec 2026. The first trades appear here after the 6:00 pm IST planning run.</p>;
+  if (trades.length === 0) return <p className="rounded-2xl border border-dashed border-line p-4 text-muted">No trades yet. New plans are made at 6:00 pm IST on US trading days.</p>;
 
   const download = () => {
     const url = URL.createObjectURL(new Blob([toCsv(shown)], { type: "text/csv" }));
