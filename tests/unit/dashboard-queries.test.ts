@@ -6,7 +6,7 @@ import { seed } from "@/lib/db/seed";
 import * as s from "@/lib/db/schema";
 import { SECTIONS } from "@/lib/dashboard/sections";
 import { csvCell, ist, money, signedMoney, signedPct } from "@/lib/dashboard/format";
-import { isStale } from "@/lib/dashboard/metrics";
+import { computeStatus, isStale } from "@/lib/dashboard/metrics";
 import { riskChecks, type RoDb } from "@/lib/dashboard/queries";
 import { freshDb } from "./_db-test-utils";
 
@@ -78,6 +78,11 @@ describe("formats and rules", () => {
     const closed = new Date("2026-12-14T03:00:00Z");
     expect(isStale(new Date(closed.getTime() - 20 * 3_600_000), closed)).toBe(false);
     expect(isStale(new Date(closed.getTime() - 27 * 3_600_000), closed)).toBe(true);
+  });
+  it("market-closed note names the US date, not the IST date", () => {
+    const last = new Date("2026-12-16T20:45:00Z"); // 3:45 pm Wednesday in New York, already 17 Dec in IST
+    const note = computeStatus([{ at: last } as never], [], new Date("2026-12-17T02:42:00Z")).marketNote;
+    expect(note).toBe("US market closed. Showing the last US trading day, 16 Dec 2026.");
   });
   it("risk checks read arrays and objects", () => {
     expect(riskChecks({ a: { passed: true }, b: true })).toEqual(["a: passed", "b: passed"]);

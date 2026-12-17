@@ -1,7 +1,7 @@
 // Pure calculations on rows already read from the database. No I/O, no clock unless passed in.
 import { FIXTURE_CALENDAR } from "@/lib/market/fixtures";
 import { isOpenAt, isTradingDay, nextTradingDay, tradingDateNY } from "@/lib/market/calendar";
-import { isoDay, istDay, istKey } from "./format";
+import { isoDay, istKey } from "./format";
 import type { Brake, Cycle, Skipped, Snap, TradeRow } from "./queries";
 import { isCompleted, PILOT_TRADES, START_EQUITY } from "./queries";
 
@@ -28,7 +28,7 @@ export function activeBrakes(brakes: Brake[]): Brake[] {
 export function computeStatus(snaps: Snap[], brakes: Brake[], now: Date): Status {
   const lastAt = snaps.at(-1)?.at ?? null;
   const open = marketOpen(now);
-  const marketNote = open ? null : `US market closed.${lastAt ? ` Showing close of ${istDay(lastAt)}.` : ""}`;
+  const marketNote = open ? null : `US market closed.${lastAt ? ` Showing the last US trading day, ${lastAt.toLocaleDateString("en-GB", { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric" })}.` : ""}`;
   if (activeBrakes(brakes).length > 0) return { level: "paused", label: "Paused for safety", lastAt, marketNote };
   if (isStale(lastAt, now)) return { level: "stale", label: "Data may be out of date", lastAt, marketNote };
   if (!open || !lastAt) return { level: "waiting", label: "Waiting for market open", lastAt, marketNote };
