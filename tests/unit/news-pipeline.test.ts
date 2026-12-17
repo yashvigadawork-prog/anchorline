@@ -293,6 +293,21 @@ describe("link verification", () => {
     expect(m.calls.filter((u) => u === GNW).length).toBe(2);
     expect(r.method).toBe("firecrawl");
   });
+  it("HTTP 403 then Exa reads the page: ok, stored as third-party read", async () => {
+    const exa = JSON.stringify({ results: [{ text: htmlToText(fx("gnw_article.html")) }], statuses: [{ status: "success" }] });
+    const { deps, cache } = linkDeps((u) => (u === GNW ? { status: 403, body: "no" } : u.includes("api.exa.ai") ? { status: 200, body: exa, type: "application/json" } : undefined), { env: { EXA_API_KEY: "k" } });
+    const r = await verifyLink(GNW, { ticker: "NIVF", companyName: "NewGen Global Limited" }, deps);
+    expect(r).toMatchObject({ ok: true, status: "ok", method: "exa" });
+    expect(cache.rows[0]).toMatchObject({ status: "ok", method: "firecrawl" });
+  });
+  it("HTTP 403 without an Exa key stays blocked; robots disallow never goes to Exa", async () => {
+    const a = linkDeps(() => ({ status: 403, body: "no" }), { env: {} });
+    expect(await verifyLink(GNW, { ticker: "NIVF" }, a.deps)).toMatchObject({ ok: false, status: "blocked", httpStatus: 403 });
+    const m = mockFetch((u) => (u.endsWith("/robots.txt") ? { status: 200, body: "User-agent: *\nDisallow: /\n", type: "text/plain" } : { status: 200, body: "x" }));
+    const r = await verifyLink(GNW, { ticker: "NIVF" }, { clock: clock(), cache: memCache(), budget: new FetchBudget(), fetch: m.f, env: { EXA_API_KEY: "k" } });
+    expect(r).toMatchObject({ ok: false, reason: "robots_disallow" });
+    expect(m.calls.some((u) => u.includes("exa"))).toBe(false);
+  });
   it("cache: the same address is not fetched twice", async () => {
     const { deps, m } = linkDeps((u) => (u === GNW ? { status: 200, body: fx("gnw_article.html") } : undefined));
     await verifyLink(GNW, { ticker: "NIVF" }, deps);

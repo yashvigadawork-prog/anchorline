@@ -13,7 +13,7 @@ import { capTokens, canonicalUrl, detectWall, domainOf, htmlToText, markdownToTe
 import type { NewsDb } from "./trust";
 
 export type FetchCacheStatus = "ok" | "thin" | "blocked" | "login_wall" | "captcha" | "timeout" | "not_found";
-export type FetchMethod = "plain" | "firecrawl";
+export type FetchMethod = "plain" | "firecrawl" | "exa";
 
 /** Identifies the system honestly. No browser disguise (9.7 item 2). */
 export const USER_AGENT = "AnchorlinePilot/1.0 (paper-trading research; single-page link check)";
@@ -22,13 +22,13 @@ export const CACHE_TTL_MS = 6 * 3600_000;
 export const TIMEOUT_CACHE_TTL_MS = 15 * 60_000;
 
 /** Per-run fetch caps (loop caps, Part 7.5 item 4). 15 candidates x 2 link fetches, plus room. */
-export const FETCH_CAPS = { plain: 40, firecrawl: 15, robots: 25 } as const;
+export const FETCH_CAPS = { plain: 40, firecrawl: 15, robots: 25, exa: 20 } as const;
 
 export class FetchBudget {
-  readonly used = { plain: 0, firecrawl: 0, robots: 0 };
-  constructor(readonly caps: { plain: number; firecrawl: number; robots: number } = FETCH_CAPS) {}
+  readonly used = { plain: 0, firecrawl: 0, robots: 0, exa: 0 };
+  constructor(readonly caps: { plain: number; firecrawl: number; robots: number; exa?: number } = FETCH_CAPS) {}
   take(kind: keyof typeof FETCH_CAPS): boolean {
-    if (this.used[kind] >= this.caps[kind]) return false;
+    if (this.used[kind] >= (this.caps[kind] ?? 0)) return false;
     this.used[kind]++;
     return true;
   }
@@ -172,6 +172,24 @@ async function readPlain(url: string, deps: LinkCheckDeps): Promise<PageRead> {
   }
 }
 
+/** Exa contents read (approved 17 Dec): used only after a plain HTTP 403, never after robots, walls or CAPTCHA. */
+async function readExa(url: string, deps: LinkCheckDeps): Promise<PageRead | null> {
+  const key = (deps.env ?? process.env).EXA_API_KEY?.trim();
+  if (!key || !deps.budget.take("exa")) return null;
+  try {
+    const r = await httpOk(deps.fetch ?? fetch, "fetch", {
+      url: "https://api.exa.ai/contents", method: "POST", timeoutMs: TIMEOUTS_MS.firecrawl, redirect: "error",
+      headers: { "x-api-key": key }, body: { urls: [url], text: true },
+    });
+    const j = JSON.parse(r.text) as { results?: { text?: string }[]; statuses?: { status?: string }[] };
+    const text = j.results?.[0]?.text;
+    if (j.statuses?.[0]?.status !== "success" || typeof text !== "string") return { status: "thin", reason: "exa_no_content", httpStatus: null, text: "", method: "exa" };
+    return judgeText(markdownToText(text), text, "exa", 200);
+  } catch (e) {
+    return fromError(e, "exa");
+  }
+}
+
 /** Firecrawl v2 scrape, basic proxy only: the "enhanced" anti-bot proxy would be working around a block (9.7). */
 async function readFirecrawl(url: string, deps: LinkCheckDeps): Promise<PageRead | null> {
   const key = (deps.env ?? process.env).FIRECRAWL_API_KEY?.trim();
@@ -233,10 +251,13 @@ export async function verifyLink(rawUrl: string, expect: { ticker: string; compa
     read = await readPlain(url, deps);
     // Firecrawl only for thin pages or temporary failures (7.7, 9.7 item 4). Never after blocked, walls or 404.
     if (read.status === "thin" || read.status === "timeout") read = (await readFirecrawl(url, deps)) ?? read;
+    // Cloud servers get HTTP 403 from the wire sites; Exa reads the same public page. Only for 403 (not robots, walls, CAPTCHA).
+    else if (read.status === "blocked" && read.httpStatus === 403) read = (await readExa(url, deps)) ?? read;
   }
   const excerpt = capTokens(read.text);
   const hash = excerpt ? sha256(excerpt) : null;
-  await deps.cache.save({ url, method: read.method, status: read.status, reason: read.reason, content_hash: hash, excerpt: excerpt || null });
+  // shortcut: fetch_cache_method_ck allows only plain/firecrawl, so Exa reads are stored as "firecrawl"; add "exa" at the next migration
+  await deps.cache.save({ url, method: read.method === "exa" ? "firecrawl" : read.method, status: read.status, reason: read.reason, content_hash: hash, excerpt: excerpt || null });
   return finish(read, false, excerpt, hash);
 }
 

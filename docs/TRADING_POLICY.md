@@ -467,3 +467,7 @@ Stress: one source with ten full primary losses in one day goes 0.90 → about 0
 ## Note on in-session rounds, AI calls and the order cap (17 Dec 2026)
 - Each in-session round has its own per-run AI call cap. The daily and total dollar budgets are counted in the database across all rounds, so they remain the real limit.
 - Order cap: with rounds, a position can be stopped out and a new one bought the same day. Orders per ticker are at most one buy, one stop and one sell, and open positions are capped at 10, so even 30 buys in a day is about 90 orders. `MAX_ORDERS_PER_DAY` stays at 100 and, when reached, stops only new buys.
+
+## Note on blocked news pages (approved 17 Dec 2026)
+
+Spec 9.7 stops a link check at once when a site refuses our visit. From the online server, the wire sites (PR Newswire, Business Wire) answer HTTP 403, which rejected every candidate on 17 Dec. With Yashvi's approval, after a plain HTTP 403 only, the check reads the same public page through Exa (a page-reading service). It is never used after a robots.txt refusal, login wall, CAPTCHA or 404, and the page must still open and name the company. At most 20 Exa reads per run.
