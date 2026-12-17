@@ -43,6 +43,7 @@ When a trade closes, the trust score of the news source behind it moves up or do
 - Since 16 December, daily reports go to the report address for the group, not a test address.
 - Automated tests cover the rules using simulated broker, AI and email. A simulated week (14 to 18 December, with and without in-session rounds) passes. The real-AI quality evaluation (72 written cases, including prompt-injection attempts) passed every case on 17 December.
 - Not yet run: a live end-to-end email rule change from the verified sender, and any in-session round on the live system.
+- Known limit of the Karthik check: the system obeys only mail whose From line is exactly the configured Karthik address and which passes the sender authentication checks. The operator could not send a test mail from that address, so this path is proven in tests only. If mail reaches the system through a group that rewrites the From line, it is ignored by design.
 
 ## Plain statement about the AI service
 The Gemini key is a shared college key. Its billing status cannot be confirmed, so it is treated as **unpaid terms**: Google may use what we send, and people at Google may read it. We therefore send only news text, company names, tickers and rule wording, never keys, account numbers, full email addresses or personal details. Google Search grounding is off. When the service is busy the system uses a fallback model, and if that also fails the report still goes out without AI help.
