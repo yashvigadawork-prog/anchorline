@@ -11,7 +11,7 @@ import { roundOfSlot, type JobResult } from "../types";
 import { loadTradingEnv } from "../trading";
 
 /** An in-session round starts only inside the session and never in the last 90 minutes (buys stop 90 minutes before the close, R02). */
-export const INTRADAY_START_BEFORE_CLOSE_MS = 150 * 60_000;
+export const INTRADAY_START_BEFORE_CLOSE_MS = 120 * 60_000;
 /** On the last pilot day everything is sold at the close, so rounds stop earlier. */
 export const LAST_DAY_START_BEFORE_CLOSE_MS = 3 * 3_600_000;
 

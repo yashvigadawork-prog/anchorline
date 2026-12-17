@@ -18,7 +18,7 @@ Pilot window: 14 to 18 December 2026.
 | 14:45, then every 15 min | monitor | Watches open positions and sells when a rule says so |
 | 20:30 to 21:15 | sweep, final-check, postclose | End-of-day sales, checks and learning |
 
-Evening plans can buy from 5 minutes to 2 hours after the open. A plan made in an in-session round can buy until 90 minutes before the close, and goes stale 2 hours after it was made. Every other check is unchanged. A new round does not start in the last 2.5 hours of the session (3 hours on 18 December, the last day).
+Evening plans can buy from 5 minutes to 2 hours after the open. A plan made in an in-session round can buy until 90 minutes before the close, and goes stale 2 hours after it was made. Every other check is unchanged. A new round does not start in the last 2 hours of the session (3 hours on 18 December, the last day).
 
 The jobs are web endpoints on Vercel, protected by a secret and started by cron-job.org.
 

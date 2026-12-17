@@ -107,12 +107,12 @@ describe("round gates", () => {
     expect(await decideIntradayHandler(await w2.run("decide-intraday", "r3-sync"), w2.deps)).toMatchObject({ status: "skipped", reason: "rounds_off" });
     expect(await w.db.select().from(s.cycles)).toHaveLength(0);
   });
-  it("does not start before the open or in the last 2.5 hours; the last pilot day stops 3 hours before the close", async () => {
+  it("does not start before the open or in the last 2 hours; the last pilot day stops 3 hours before the close", async () => {
     const before = await world({}, "2026-12-15T12:35:00Z");
     expect(await decideIntradayHandler(await before.run("decide-intraday", "r2-sync"), before.deps)).toMatchObject({ reason: "outside_round_window" });
-    const late = await world({}, "2026-12-15T18:35:00Z"); // close 21:00, cutoff 18:30
+    const late = await world({}, "2026-12-15T19:05:00Z"); // close 21:00, cutoff 19:00
     expect(await decideIntradayHandler(await late.run("decide-intraday", "r2-sync"), late.deps)).toMatchObject({ reason: "outside_round_window" });
-    const ok = await world({}, "2026-12-15T18:25:00Z");
+    const ok = await world({}, "2026-12-15T18:55:00Z");
     expect((await decideIntradayHandler(await ok.run("decide-intraday", "r2-sync"), ok.deps)).status).toBe("succeeded");
     const lastDay = await world({}, "2026-12-18T18:05:00Z"); // PILOT_END_DATE: cutoff 18:00
     expect(await decideIntradayHandler(await lastDay.run("decide-intraday", "r2-sync"), lastDay.deps)).toMatchObject({ reason: "outside_round_window" });
