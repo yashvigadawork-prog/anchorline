@@ -16,6 +16,7 @@ import { resolveSlot } from "@/lib/jobs/runner";
 import { claimJobRun } from "@/lib/state/jobs";
 import { roundOfSlot, roundSlot, DECIDE_STAGES } from "@/lib/jobs/types";
 import { canonicalUrl } from "@/lib/news/text";
+import { createWithState } from "@/lib/state/transition";
 import type { LlmClient } from "@/lib/llm/types";
 import { freshDb } from "./_db-test-utils";
 
@@ -79,6 +80,24 @@ describe("slots for in-session rounds", () => {
 });
 
 describe("round gates", () => {
+  it("slot names r0 and r1 cannot run a cycle, even with the setting at 2", async () => {
+    const w = await world({ INTRADAY_ROUNDS: 2 }, "2026-12-15T16:30:00Z");
+    for (const slot of ["r0-sync", "r1-sync"]) expect(await decideIntradayHandler(await w.run("decide-intraday", slot), w.deps)).toMatchObject({ status: "skipped" });
+    expect(await w.db.select().from(s.cycles)).toHaveLength(0);
+  });
+  it("a plan left over from an earlier day is cancelled, not bought on today's open", async () => {
+    const w = await world({}, "2026-12-15T14:35:00Z");
+    await w.db.insert(s.cycles).values({ trading_date: "2026-12-14", round: 2, status: "ready", stage: "ready" });
+    const [cy] = await w.db.select().from(s.cycles);
+    const [src] = await w.db.select().from(s.sources).limit(1);
+    const [n] = await w.db.insert(s.news_items).values({ source_id: src.id, url: "https://sec.example/old", title: "t" }).returning();
+    const [ev] = await w.db.insert(s.events).values({ news_item_id: n.id, ticker: "AAPL", event_type: "earnings", direction: "bullish", materiality: 4, surprise: 3, confirmed: true, novelty: "new", priced_in: "low", summary: "s", prompt_version: "1", model: "m", sector: "Technology" } as never).returning();
+    const snap = { decisionPrice: 100, newsUrl: "https://sec.example/old", linkVerified: true, compliance: "not_needed", sector: "Technology", plannedQty: 10, plannedDollars: 1000 };
+    await createWithState(w.db, "trade", { trade_code: "TOLD", ticker: "AAPL", conviction_tier: "A", quant_score: 70, primary_event_id: ev.id, supporting_event_ids: [], entry_reason: "old", trust_used: 0.9, risk_snapshot: snap, cycle_id: cy.id } as never, "planned", "test", w.clock.now());
+    await executeHandler(await w.run("execute", "x"), w.deps);
+    const [t] = await w.db.select().from(s.trades);
+    expect(t.status).toBe("cancelled");
+  });
   it("does nothing while INTRADAY_ROUNDS is 0 or the round number is above the setting", async () => {
     const w = await world({ INTRADAY_ROUNDS: 0 }, "2026-12-15T16:30:00Z");
     expect(await decideIntradayHandler(await w.run("decide-intraday", "r2-sync"), w.deps)).toMatchObject({ status: "skipped", reason: "rounds_off" });

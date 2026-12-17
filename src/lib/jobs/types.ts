@@ -19,7 +19,7 @@ export type DecideStage = (typeof DECIDE_STAGES)[number];
 
 /** In-session rounds (INTRADAY_ROUNDS): slot "r<round>-<stage>", for example "r2-sync". Round 1 is the evening `decide`. */
 export const roundSlot = (round: number, stage: string) => `r${round}-${stage}`;
-export const roundOfSlot = (slot: string): number | null => { const m = /^r(\d)-/.exec(slot); return m ? Number(m[1]) : null; };
+export const roundOfSlot = (slot: string): number | null => { const m = /^r([2-5])-/.exec(slot); return m ? Number(m[1]) : null; };
 
 /** Catch-up runs use new slots; never more than 3 per job per day (loop cap). */
 export const CATCHUP_SLOTS = ["catchup-1", "catchup-2", "catchup-3"] as const;

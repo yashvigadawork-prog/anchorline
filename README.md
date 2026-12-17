@@ -12,10 +12,13 @@ Pilot window: 14 to 18 December 2026.
 |---|---|---|
 | every 5 min | email-intake | Reads new mail; only the verified sender can request rule changes |
 | 12:30 | decide | Reads news and saves a plan, with reasons and links |
+| 16:30 and 18:00 (optional) | decide-intraday | In-session planning rounds, off unless `INTRADAY_ROUNDS` is set. Each reads only news that arrived since the last round and plans with the same stages and rules |
 | 13:30 | send-report | Emails the daily report before the US market opens, quiet days included |
 | 14:35 | execute | Re-checks every rule at the live price, then sends paper orders and stop-losses |
 | 14:45, then every 15 min | monitor | Watches open positions and sells when a rule says so |
 | 20:30 to 21:15 | sweep, final-check, postclose | End-of-day sales, checks and learning |
+
+Evening plans can buy from 5 minutes to 2 hours after the open. A plan made in an in-session round can buy until 90 minutes before the close, and goes stale 2 hours after it was made. Every other check is unchanged. A new round does not start in the last 2.5 hours of the session (3 hours on 18 December, the last day).
 
 The jobs are web endpoints on Vercel, protected by a secret and started by cron-job.org.
 
@@ -34,11 +37,12 @@ The jobs are web endpoints on Vercel, protected by a secret and started by cron-
 ## Learning from closed trades
 When a trade closes, the trust score of the news source behind it moves up or down, compared with the wider market (SPY). Code does this, not the AI, and it cannot change the safety limits.
 
-## Where things stand (16 December 2026)
+## Where things stand (17 December 2026)
 - The system runs online. No trade has completed yet: the one candidate on 16 December was cancelled because its price had risen more than 3% before the order.
 - With no closed trade yet, the learning step has had nothing to learn from.
 - Since 16 December, daily reports go to the report address for the group, not a test address.
-- Automated tests cover the rules using simulated broker, AI and email. A full simulated week, a real-AI quality evaluation and a live end-to-end email rule change have not been run.
+- Automated tests cover the rules using simulated broker, AI and email. A simulated week (14 to 18 December, with and without in-session rounds) passes. The real-AI quality evaluation (72 written cases, including prompt-injection attempts) passed every case on 17 December.
+- Not yet run: a live end-to-end email rule change from the verified sender, and any in-session round on the live system.
 
 ## Plain statement about the AI service
 The Gemini key is a shared college key. Its billing status cannot be confirmed, so it is treated as **unpaid terms**: Google may use what we send, and people at Google may read it. We therefore send only news text, company names, tickers and rule wording, never keys, account numbers, full email addresses or personal details. Google Search grounding is off. When the service is busy the system uses a fallback model, and if that also fails the report still goes out without AI help.

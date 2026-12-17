@@ -188,8 +188,10 @@ export async function runEntries(run: JobRun, deps: JobDeps, rules: ActiveRules,
   const cancel = async (t: Trade, why: string) => { await transition(db, "trade", t.id, "cancelled", { from: "planned", reason: why, at: clock.now() }); sum.cancelled++; };
   const today = getTradingDay(calendar, run.tradingDate);
   const planAt = new Map((await db.select().from(cycles).where(eq(cycles.trading_date, run.tradingDate))).filter((c) => c.round > 1).map((c) => [c.id, c.updated_at]));
+  const cycleDate = new Map((await db.select({ id: cycles.id, d: cycles.trading_date }).from(cycles)).map((c) => [c.id, c.d]));
   for (const t of planned) {
     if (deps.env.DRY_RUN) { await cancel(t, "dry_run"); continue; }
+    if (t.cycle_id !== null && cycleDate.get(t.cycle_id) !== run.tradingDate) { await cancel(t, "stale_plan"); continue; } // a plan from an earlier day never buys on today's open
     const late = t.cycle_id !== null && planAt.has(t.cycle_id); // planned in an in-session round
     // An evening plan goes stale 2 h after the open; an in-session plan, 2 h after it was made.
     const staleFrom = late ? Math.max(today.openUtc.getTime(), planAt.get(t.cycle_id!)?.getTime() ?? 0) : today.openUtc.getTime();

@@ -20,7 +20,7 @@ export const decideHandler: JobHandler = (run, deps) => runCycle(run, deps, 1);
 /** decide-intraday: the same stages as `decide`, for round 2 and up. Off unless INTRADAY_ROUNDS is 1 or more. */
 export const decideIntradayHandler: JobHandler = async (run, deps) => {
   const round = roundOfSlot(run.slot);
-  if (round === null || round > 1 + deps.env.INTRADAY_ROUNDS) return { status: "skipped", reason: "rounds_off" };
+  if (round === null || round < 2 || round > 1 + deps.env.INTRADAY_ROUNDS) return { status: "skipped", reason: "rounds_off" };
   return runCycle(run, deps, round);
 };
 
