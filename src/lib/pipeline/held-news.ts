@@ -15,7 +15,7 @@ export async function heldNewsCheck(run: JobRun, deps: JobDeps): Promise<{ check
   if (!(HELD_CHECK_SLOTS as readonly string[]).includes(run.slot) || !deps.llm) return { checked: 0 };
   const held = await db.select().from(trades).where(inArray(trades.status, ["open", "closing"]));
   if (held.length === 0) return { checked: 0 };
-  const [cy] = await db.select().from(cycles).where(eq(cycles.trading_date, run.tradingDate));
+  const [cy] = await db.select().from(cycles).where(and(eq(cycles.trading_date, run.tradingDate), eq(cycles.round, 1)));
   if (!cy) return { checked: 0 };
   const tickers = new Set(held.map((t) => t.ticker));
   const now = clock.now();

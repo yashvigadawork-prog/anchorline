@@ -2,7 +2,7 @@
 import type { JOB_STATUSES } from "@/lib/db/schema";
 
 export const JOB_NAMES = [
-  "email-intake", "decide", "send-report", "execute", "monitor", "sweep", "final-check", "postclose",
+  "email-intake", "decide", "decide-intraday", "send-report", "execute", "monitor", "sweep", "final-check", "postclose",
 ] as const;
 export type JobName = (typeof JOB_NAMES)[number];
 
@@ -16,6 +16,10 @@ export type JobOutcome = Exclude<JobStatus, "started">;
 /** `decide` is split into resumable stages; each trigger runs the next unfinished one (ARCHITECTURE 6.4). */
 export const DECIDE_STAGES = ["sync", "collect", "extract-1", "extract-2", "extract-3", "extract-4", "shortlist", "plan"] as const;
 export type DecideStage = (typeof DECIDE_STAGES)[number];
+
+/** In-session rounds (INTRADAY_ROUNDS): slot "r<round>-<stage>", for example "r2-sync". Round 1 is the evening `decide`. */
+export const roundSlot = (round: number, stage: string) => `r${round}-${stage}`;
+export const roundOfSlot = (slot: string): number | null => { const m = /^r(\d)-/.exec(slot); return m ? Number(m[1]) : null; };
 
 /** Catch-up runs use new slots; never more than 3 per job per day (loop cap). */
 export const CATCHUP_SLOTS = ["catchup-1", "catchup-2", "catchup-3"] as const;

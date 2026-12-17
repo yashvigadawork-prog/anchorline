@@ -65,6 +65,7 @@ export function priceTimeFor(phase: "decide" | "execute", tradeAt: Date | null, 
 export async function buildRiskInput(deps: PlanDeps, x: {
   proposal: Proposal; rules: ActiveRules; recon: Recon; phase: "decide" | "execute"; plannedQty?: number;
   sector: string | null; excludeTradeId?: number; activeBrakes?: ActiveBrake[];
+  lateWindow?: boolean; // a buy planned in an in-session round may go up to 90 minutes before the close
 }): Promise<RiskInput> {
   const { db, broker, clock, env, brakes } = deps;
   const now = clock.now();
@@ -87,6 +88,7 @@ export async function buildRiskInput(deps: PlanDeps, x: {
       isOpen: mclock.isOpen, minutesToOpen,
       latestPrice: quote?.price ?? null, priceAt: priceTimeFor(x.phase, quote?.at ?? null, now), avgDollarVolumeUsd: avgDollarVolume(barsMap[sym] ?? []), sector: x.sector,
       tradingDayActive: !!day && now.getTime() < day.closeUtc.getTime(),
+      buyWindowEndMin: x.lateWindow && day ? Math.round((day.closeUtc.getTime() - 90 * 60_000 - day.openUtc.getTime()) / 60_000) : undefined,
       instrument: asset ? { assetClass: asset.assetClass, tradable: asset.tradable && asset.status === "active", isEtf: /\bETF\b|\bETN\b|\bFUND\b|\bTRUST\b/i.test(asset.name), exchange: asset.exchange } : null,
     },
     switches: { paper: env.SIMULATION_MODE ? true : paperOk, tradingEnabled: env.TRADING_ENABLED, dryRun: env.DRY_RUN, brakesOk: brakes.ok },

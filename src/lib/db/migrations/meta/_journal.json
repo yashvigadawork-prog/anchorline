@@ -36,6 +36,13 @@
       "when": 1797186000426,
       "tag": "0004_steps6to9",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797477520331,
+      "tag": "0005_intraday_rounds",
+      "breakpoints": true
     }
   ]
 }

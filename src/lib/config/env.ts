@@ -162,6 +162,8 @@ const envSchema = z.object({
   DRY_RUN: bool("true"),
   CLOSE_ALL_AT_PILOT_END: bool("true"),
   SIMULATION_MODE: bool("false"),
+  // Extra in-session planning rounds after the evening plan. 0 = off (default). Max 4.
+  INTRADAY_ROUNDS: z.preprocess(blankToUndef, z.string().regex(/^[0-4]$/).transform(Number).default(0)),
 });
 
 export type Env = z.infer<typeof envSchema>;

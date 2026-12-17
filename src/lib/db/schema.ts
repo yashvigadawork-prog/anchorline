@@ -245,6 +245,7 @@ export const cycles = pgTable(
   {
     id: id(),
     trading_date: date("trading_date", { mode: "string" }).notNull(),
+    round: integer("round").notNull().default(1), // 1 = the evening plan; 2 and up = in-session rounds (INTRADAY_ROUNDS)
     status: text("status").notNull(),
     notes: text("notes"),
     candidates_count: integer("candidates_count").notNull().default(0),
@@ -259,7 +260,7 @@ export const cycles = pgTable(
   },
   (t) => [
     index("cycles_date_idx").on(t.trading_date),
-    uniqueIndex("cycles_trading_date_uq").on(t.trading_date), // one cycle per trading date
+    uniqueIndex("cycles_trading_date_round_uq").on(t.trading_date, t.round), // one cycle per trading date and round
     check("cycles_stage_ck", inList("stage", CYCLE_STAGES)),
   ],
 );

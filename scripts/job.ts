@@ -6,7 +6,7 @@ import { JOB_NAMES, type JobName } from "../src/lib/jobs/types";
 import { createFakeClock } from "../src/lib/market/clock";
 
 const USUAL_UTC: Record<JobName, string> = {
-  "email-intake": "12:00", decide: "12:30", "send-report": "13:30", execute: "14:35",
+  "email-intake": "12:00", decide: "12:30", "decide-intraday": "16:30", "send-report": "13:30", execute: "14:35",
   monitor: "14:45", sweep: "20:30", "final-check": "20:52", postclose: "21:15",
 };
 

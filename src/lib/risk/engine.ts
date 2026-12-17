@@ -61,8 +61,9 @@ const checks: ((c: Ctx) => CheckResult)[] = [
     }
     if (!m.isOpen) return no("R02_market_open", "market_closed", "market is closed");
     const since = -m.minutesToOpen;
-    return since >= 5 && since <= 120 ? ok("R02_market_open", `${since.toFixed(2)} min after the open`)
-      : no("R02_market_open", "outside_buy_window", `${since.toFixed(2)} min after the open; window is 5 to 120`);
+    const end = m.buyWindowEndMin ?? 120;
+    return since >= 5 && since <= end ? ok("R02_market_open", `${since.toFixed(2)} min after the open`)
+      : no("R02_market_open", "outside_buy_window", `${since.toFixed(2)} min after the open; window is 5 to ${end}`);
   },
   // 3 switches (DRY_RUN passes: the plan is built and the gate stops the order)
   (c) => {

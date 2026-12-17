@@ -31,6 +31,7 @@ export interface RiskInput {
   market: {
     isOpen: boolean; minutesToOpen: number; // negative = minutes since the open
     latestPrice: number | null; priceAt: Date | null; avgDollarVolumeUsd: number | null; sector: string | null;
+    buyWindowEndMin?: number; // minutes after the open when new buys stop; default 120 (R02). Later for in-session rounds.
     tradingDayActive: boolean; // ADDED: decide: today is a trading day and now is before its close
     instrument: { assetClass: string; tradable: boolean; isEtf: boolean; exchange: string } | null; // ADDED (check 9, D4)
   };

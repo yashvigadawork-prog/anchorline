@@ -1,6 +1,6 @@
 // Decide pipeline, stages 1 and 2 (ARCHITECTURE 14.3): collect news, then let the AI read each item (Prompt A).
 // The AI only fills a form; code keeps or drops each event. Outside text is data: toAiSafeText strips links, emails, instructions.
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db/client";
 import { events, news_items } from "@/lib/db/schema";
 import type { LlmClient } from "@/lib/llm/types";
@@ -13,7 +13,7 @@ import { inventedTickers } from "@/prompts/checks";
 import { queueAlert } from "../jobs/alerts";
 
 export type StageOutcome = { status: "done" } | { status: "more"; left: number } | { status: "quiet"; reason: string } | { status: "failed"; reason: string };
-export interface StageArgs { cycleId: number; tradingDate: string; llmRunId: string; deadline: Date; previousClose: Date; isTradingDay: boolean }
+export interface StageArgs { cycleId: number; tradingDate: string; llmRunId: string; deadline: Date; previousClose: Date; isTradingDay: boolean; onlyNew?: boolean }
 export interface StageDeps { db: Db; llm: LlmClient | null; now: () => Date; news: { primaries: NewsSource[]; fallbacks: NewsSource[] } }
 
 export const MAX_ITEMS_PER_CYCLE = 120;
@@ -27,6 +27,9 @@ export async function collectStage(a: StageArgs, d: StageDeps): Promise<StageOut
   });
   const items = col.stories.flatMap((s) => [s.primary, ...s.supporting]);
   const ids = await saveNewsItems(d.db, items);
+  // A later round must not take items an earlier round already owns (it would re-read old news and re-propose old events).
+  const owned = a.onlyNew && ids.size ? new Set((await d.db.select({ id: news_items.id }).from(news_items).where(and(inArray(news_items.id, [...ids.values()]), isNotNull(news_items.cycle_id)))).map((r) => r.id)) : new Set<number>();
+  for (const [url, id] of [...ids]) if (owned.has(id)) ids.delete(url);
   for (const s of col.stories) { // supporting items are kept as evidence but never extracted on their own
     const prim = ids.get(s.primary.item.url);
     if (prim !== undefined) await d.db.update(news_items).set({ cycle_id: a.cycleId }).where(eq(news_items.id, prim));

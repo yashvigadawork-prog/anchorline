@@ -3,7 +3,7 @@
 import { cancelBuyRemainder } from "@/lib/broker/stop-exit";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { FINAL_ORDER_STATUSES } from "@/lib/broker/types";
-import { events, orders, pending_confirmations, portfolio_snapshots, risk_events, trades } from "@/lib/db/schema";
+import { cycles, events, orders, pending_confirmations, portfolio_snapshots, risk_events, trades } from "@/lib/db/schema";
 import type { Db } from "@/lib/db/client";
 import { getTradingDay, tradingDateNY } from "@/lib/market/calendar";
 import type { IsoDate, TradingDay } from "@/lib/market/types";
@@ -187,12 +187,16 @@ export async function runEntries(run: JobRun, deps: JobDeps, rules: ActiveRules,
   const planned = await db.select().from(trades).where(eq(trades.status, "planned")).orderBy(desc(trades.quant_score));
   const cancel = async (t: Trade, why: string) => { await transition(db, "trade", t.id, "cancelled", { from: "planned", reason: why, at: clock.now() }); sum.cancelled++; };
   const today = getTradingDay(calendar, run.tradingDate);
+  const planAt = new Map((await db.select().from(cycles).where(eq(cycles.trading_date, run.tradingDate))).filter((c) => c.round > 1).map((c) => [c.id, c.updated_at]));
   for (const t of planned) {
     if (deps.env.DRY_RUN) { await cancel(t, "dry_run"); continue; }
-    if (clock.now().getTime() > today.openUtc.getTime() + 2 * 3_600_000) { await cancel(t, "stale_plan"); continue; }
+    const late = t.cycle_id !== null && planAt.has(t.cycle_id); // planned in an in-session round
+    // An evening plan goes stale 2 h after the open; an in-session plan, 2 h after it was made.
+    const staleFrom = late ? Math.max(today.openUtc.getTime(), planAt.get(t.cycle_id!)?.getTime() ?? 0) : today.openUtc.getTime();
+    if (clock.now().getTime() > staleFrom + 2 * 3_600_000) { await cancel(t, "stale_plan"); continue; }
     const snap = t.risk_snapshot as PlanSnapshot | null;
     if (!snap) { await cancel(t, "no_saved_plan"); continue; }
-    const input = await buildRiskInput(deps, { proposal: await proposalOf(db, t), rules, recon: run.recon, phase: "execute", plannedQty: snap.plannedQty, sector: snap.sector, excludeTradeId: t.id });
+    const input = await buildRiskInput(deps, { proposal: await proposalOf(db, t), rules, recon: run.recon, phase: "execute", plannedQty: snap.plannedQty, sector: snap.sector, excludeTradeId: t.id, lateWindow: late });
     const r = runRiskChecks(input);
     await recordRiskResult(db, null, t.ticker, r, clock.now());
     if (!r.pass && r.code === "stale_data") { sum.refused++; continue; } // thin stocks can go 2 minutes without a trade: stay planned, the next monitor tries again until open + 2 h (QA F7)

@@ -10,7 +10,7 @@ import { queueAlert } from "./alerts";
 import type { JobDeps, JobRun } from "./context";
 import { holdsLease, leaseGroupOf } from "./lease";
 import { JOB_HANDLERS } from "./registry";
-import { CATCHUP_SLOTS, DECIDE_STAGES, MONITOR_SLOTS, STAGE_BUDGET_MS, type JobName, type JobResult } from "./types";
+import { CATCHUP_SLOTS, DECIDE_STAGES, MONITOR_SLOTS, STAGE_BUDGET_MS, roundSlot, type JobName, type JobResult } from "./types";
 
 type Claimed = Omit<JobRun, "recon" | "deadline">;
 
@@ -24,8 +24,19 @@ const NO_RECONCILE: readonly JobName[] = ["email-intake", "send-report"];
 
 const hhmmOf = (at: Date) => `${String(at.getUTCHours()).padStart(2, "0")}${String(at.getUTCMinutes()).padStart(2, "0")}`;
 
-export async function resolveSlot(name: JobName, now: Date, db: Db): Promise<string> {
+/** Extra rounds allowed by INTRADAY_ROUNDS: round numbers 2 .. 1 + n. */
+export async function resolveSlot(name: JobName, now: Date, db: Db, intradayRounds = 0): Promise<string> {
   const hhmm = hhmmOf(now);
+  if (name === "decide-intraday") { // the first round that still has an unused stage slot
+    const used = await db.select({ slot: job_runs.slot }).from(job_runs)
+      .where(and(eq(job_runs.job_name, name), eq(job_runs.trading_date, tradingDateNY(now))));
+    const taken = new Set(used.map((r) => r.slot));
+    for (let r = 2; r <= 1 + intradayRounds; r++) {
+      const free = DECIDE_STAGES.find((s) => !taken.has(roundSlot(r, s)));
+      if (free) return roundSlot(r, free);
+    }
+    return "done";
+  }
   if (name === "email-intake") return hhmmOf(new Date(Math.floor(now.getTime() / 300_000) * 300_000));
   if (name === "monitor") return [...MONITOR_SLOTS].reverse().find((s) => s <= hhmm) ?? `pre-${hhmm}`;
   if (name !== "decide") return FIXED_SLOTS[name] ?? "main";
@@ -47,7 +58,7 @@ const isLate = (name: JobName, slot: string, now: Date): boolean => {
 export async function claimJob(name: JobName, slot: string | undefined, deps: JobDeps): Promise<{ claimed: true; run: Claimed } | { claimed: false }> {
   const now = deps.clock.now();
   const tradingDate = tradingDateNY(now);
-  const useSlot = slot ?? (await resolveSlot(name, now, deps.db));
+  const useSlot = slot ?? (await resolveSlot(name, now, deps.db, deps.env.INTRADAY_ROUNDS));
   const c = await claimJobRun(deps.db, { jobName: name, tradingDate, slot: useSlot, at: now });
   if (!c.claimed) return { claimed: false };
   let isTradingDay = false;

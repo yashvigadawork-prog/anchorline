@@ -221,7 +221,7 @@ export async function getBlocked(db: RoDb): Promise<Blocked[]> {
 
 export type Cycle = { date: string; status: string; candidates: number; approved: number; quietReason: string | null };
 export async function getCycles(db: RoDb): Promise<Cycle[]> {
-  const rows = await db.select().from(s.cycles).orderBy(desc(s.cycles.trading_date), desc(s.cycles.id)).limit(10);
+  const rows = await db.select().from(s.cycles).orderBy(desc(s.cycles.trading_date), asc(s.cycles.round)).limit(10);
   return rows.map((c) => ({ date: c.trading_date, status: c.status, candidates: c.candidates_count, approved: c.entries_approved, quietReason: c.quiet_reason }));
 }
 

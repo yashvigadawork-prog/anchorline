@@ -28,7 +28,7 @@ export async function dueCatchups(db: Db, now: Date, calendar: TradingDay[]): Pr
 
   // decide: the 10 scheduled triggers end at 13:15; allowed until 14:15
   if (t >= at(now, 13, 20).getTime() && t <= at(now, 14, 15).getTime()) {
-    const [c] = await db.select({ stage: cycles.stage }).from(cycles).where(eq(cycles.trading_date, date));
+    const [c] = await db.select({ stage: cycles.stage }).from(cycles).where(and(eq(cycles.trading_date, date), eq(cycles.round, 1)));
     if (!c || !["ready", "quiet", "failed"].includes(c.stage)) add("decide");
   }
   // send-report: from 13:35; after 14:25 it is sent anyway and marked late (the runner sets `late`)

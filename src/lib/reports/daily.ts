@@ -61,7 +61,7 @@ export async function buildDailyReport(db: Db, x: { tradingDate: string; now: Da
   h("3. Plan for tonight");
   if (planned.length) for (const t of planned) L.push(tradeLine(t));
   else {
-    const [cy] = await db.select().from(cycles).where(eq(cycles.trading_date, tradingDate));
+    const [cy] = await db.select().from(cycles).where(and(eq(cycles.trading_date, tradingDate), eq(cycles.round, 1)));
     const blocked = cy ? await db.select({ t: risk_events.ticker, r: risk_events.rule_id, d: risk_events.detail }).from(risk_events).where(eq(risk_events.cycle_id, cy.id)).limit(6) : [];
     L.push(`No trades planned today, because ${cy?.quiet_reason ? cy.quiet_reason.replace(/_/g, " ") : cy ? "no candidate passed every check" : "the decision cycle has not run"}.`);
     for (const b of blocked) L.push(`  - ${b.t ?? "item"}: ${b.r.replace(/_/g, " ")} (${(b.d ?? "").slice(0, 120)})`);
@@ -108,7 +108,7 @@ export async function buildDailyReport(db: Db, x: { tradingDate: string; now: Da
 
   h("9. Problems");
   const failed = await db.select().from(job_runs).where(and(eq(job_runs.trading_date, tradingDate), eq(job_runs.status, "failed")));
-  const [cy2] = await db.select().from(cycles).where(eq(cycles.trading_date, tradingDate));
+  const [cy2] = await db.select().from(cycles).where(and(eq(cycles.trading_date, tradingDate), eq(cycles.round, 1)));
   const probs = [...failed.map((j) => `Job ${j.job_name} failed: ${(j.error ?? "see logs").slice(0, 120)}`), ...(cy2?.stage === "failed" ? [`Decision cycle failed: ${cy2.quiet_reason ?? "unknown"}. No new buys were made.`] : [])];
   L.push(...(probs.length ? probs.map((p) => `- ${p}`) : ["None."]));
   L.push("", FOOT);
