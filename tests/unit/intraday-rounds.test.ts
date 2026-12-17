@@ -12,7 +12,9 @@ import { toTradingDay } from "@/lib/market/calendar";
 import type { JobDeps, JobRun } from "@/lib/jobs/context";
 import { decideHandler, decideIntradayHandler } from "@/lib/jobs/handlers/decide";
 import { executeHandler } from "@/lib/jobs/handlers/execute";
-import { resolveSlot } from "@/lib/jobs/runner";
+import { claimJob, resolveSlot } from "@/lib/jobs/runner";
+import { leaseGroupOf } from "@/lib/jobs/lease";
+import { getCycles } from "@/lib/dashboard/queries";
 import { claimJobRun } from "@/lib/state/jobs";
 import { roundOfSlot, roundSlot, DECIDE_STAGES } from "@/lib/jobs/types";
 import { canonicalUrl } from "@/lib/news/text";
@@ -152,5 +154,25 @@ describe("a second round reads only new news, and its buy can go later in the se
     await executeHandler(await w.run("execute", "1650"), w.deps);
     const after = await w.db.select().from(s.trades).orderBy(s.trades.id);
     expect(after.map((t) => t.status)).toEqual(["cancelled", "submitted"]);
+  });
+});
+
+describe("round slots and the dashboard", () => {
+  it("triggers before the open or after the cutoff do not use up a round's stage slots", async () => {
+    const w = await world({ INTRADAY_ROUNDS: 2 }, "2026-12-15T13:00:00Z");
+    for (let i = 0; i < 8; i++) { expect((await claimJob("decide-intraday", undefined, w.deps)).claimed).toBe(false); w.clock.advance?.(60_000); }
+    expect(await w.db.select().from(s.job_runs).where(eq(s.job_runs.job_name, "decide-intraday"))).toHaveLength(0);
+    w.clock.set(new Date("2026-12-15T16:30:00Z"));
+    const c = await claimJob("decide-intraday", undefined, w.deps);
+    expect(c.claimed && c.run.slot).toBe("r2-sync");
+  });
+  it("two plan stages share a lease; other round stages do not", () => {
+    expect(leaseGroupOf("decide-intraday", "r2-plan")).toBe("plan");
+    expect(leaseGroupOf("decide-intraday", "r2-sync")).toBe("none");
+  });
+  it("the dashboard shows one line a day: a quiet evening plus a ready round is not a quiet day", async () => {
+    const w = await world();
+    await w.db.insert(s.cycles).values([{ trading_date: "2026-12-15", round: 1, status: "quiet", stage: "quiet", quiet_reason: "no_candidates" }, { trading_date: "2026-12-15", round: 2, status: "ready", stage: "ready", entries_approved: 1, candidates_count: 2 }]);
+    expect(await getCycles(w.db as never)).toEqual([{ date: "2026-12-15", status: "ready", candidates: 2, approved: 1, quietReason: null }]);
   });
 });

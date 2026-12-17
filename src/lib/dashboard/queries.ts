@@ -221,8 +221,13 @@ export async function getBlocked(db: RoDb): Promise<Blocked[]> {
 
 export type Cycle = { date: string; status: string; candidates: number; approved: number; quietReason: string | null };
 export async function getCycles(db: RoDb): Promise<Cycle[]> {
-  const rows = await db.select().from(s.cycles).orderBy(desc(s.cycles.trading_date), asc(s.cycles.round)).limit(10);
-  return rows.map((c) => ({ date: c.trading_date, status: c.status, candidates: c.candidates_count, approved: c.entries_approved, quietReason: c.quiet_reason }));
+  const rows = await db.select().from(s.cycles).orderBy(desc(s.cycles.trading_date), asc(s.cycles.round)).limit(30);
+  const byDate = new Map<string, typeof rows>(); // one line per day: the evening plan and any in-session rounds together
+  for (const c of rows) byDate.set(c.trading_date, [...(byDate.get(c.trading_date) ?? []), c]);
+  return [...byDate.entries()].slice(0, 10).map(([date, cs]) => {
+    const ready = cs.some((c) => c.status === "ready");
+    return { date, status: ready ? "ready" : cs[0].status, candidates: cs.reduce((n, c) => n + c.candidates_count, 0), approved: cs.reduce((n, c) => n + c.entries_approved, 0), quietReason: ready ? null : cs[0].quiet_reason };
+  });
 }
 
 // ---------- trust, rules, emails, confirmations, jobs, families ----------

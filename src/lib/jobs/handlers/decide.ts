@@ -24,18 +24,28 @@ export const decideIntradayHandler: JobHandler = async (run, deps) => {
   return runCycle(run, deps, round);
 };
 
+/** Why a new in-session round may not start now, or null. A round that already has its cycle row always carries on. */
+export async function roundBlocked(deps: Parameters<JobHandler>[1], tradingDate: string, round: number): Promise<string | null> {
+  const { db, clock } = deps;
+  const { calendar } = await loadTradingEnv(deps);
+  const [exists] = await db.select({ id: cycles.id }).from(cycles).where(and(eq(cycles.trading_date, tradingDate), eq(cycles.round, round)));
+  if (exists) return null;
+  const day = calendar.find((x) => x.date === tradingDate);
+  const cutoff = tradingDate === deps.env.PILOT_END_DATE ? LAST_DAY_START_BEFORE_CLOSE_MS : INTRADAY_START_BEFORE_CLOSE_MS;
+  const now = clock.now().getTime();
+  if (!day || now < day.openUtc.getTime() || now > day.closeUtc.getTime() - cutoff) return "outside_round_window";
+  const [before] = await db.select({ stage: cycles.stage }).from(cycles).where(and(eq(cycles.trading_date, tradingDate), eq(cycles.round, round - 1)));
+  if (round > 2 && before && !["ready", "quiet", "failed"].includes(before.stage)) return "previous_round_running";
+  return null;
+}
+
 async function runCycle(run: Parameters<JobHandler>[0], deps: Parameters<JobHandler>[1], round: number): Promise<JobResult> {
   const { db, clock } = deps;
   const { rules, calendar } = await loadTradingEnv(deps);
   const where = and(eq(cycles.trading_date, run.tradingDate), eq(cycles.round, round));
   if (round > 1) { // a new in-session round must start inside the window; one already started carries on
-    const [exists] = await db.select({ id: cycles.id }).from(cycles).where(where);
-    const day = calendar.find((d) => d.date === run.tradingDate);
-    const cutoff = (run.tradingDate === deps.env.PILOT_END_DATE ? LAST_DAY_START_BEFORE_CLOSE_MS : INTRADAY_START_BEFORE_CLOSE_MS);
-    const now = clock.now().getTime();
-    if (!exists && (!day || now < day.openUtc.getTime() || now > day.closeUtc.getTime() - cutoff)) return { status: "skipped", reason: "outside_round_window" };
-    const [before] = await db.select({ stage: cycles.stage }).from(cycles).where(and(eq(cycles.trading_date, run.tradingDate), eq(cycles.round, round - 1)));
-    if (round > 2 && before && !["ready", "quiet", "failed"].includes(before.stage)) return { status: "skipped", reason: "previous_round_running" };
+    const blocked = await roundBlocked(deps, run.tradingDate, round);
+    if (blocked) return { status: "skipped", reason: blocked };
   }
   await db.insert(cycles).values({ trading_date: run.tradingDate, round, status: "running", stage: "sync", started_at: clock.now(), updated_at: clock.now() }).onConflictDoNothing();
   let [cy] = await db.select().from(cycles).where(where);

@@ -463,3 +463,7 @@ Stress: one source with ten full primary losses in one day goes 0.90 → about 0
 2. `last_equity` exists in Alpaca's account reply (verified 13 Dec 2026, link in section 10). Add it to `docs/VERIFIED_FACTS.md` and correct architecture 14.1; mapping it is optional (fallback 1).
 3. SPY close for learning at 21:15 UTC: not verified that the SIP daily bar is final then. Recommendation in 11.1.
 4. `evidence.ts` stop reason should name the direction of the move (section 9.2). Owner: ai-engineer.
+
+## Note on in-session rounds, AI calls and the order cap (17 Dec 2026)
+- Each in-session round has its own per-run AI call cap. The daily and total dollar budgets are counted in the database across all rounds, so they remain the real limit.
+- Order cap: with rounds, a position can be stopped out and a new one bought the same day. Orders per ticker are at most one buy, one stop and one sell, and open positions are capped at 10, so even 30 buys in a day is about 90 orders. `MAX_ORDERS_PER_DAY` stays at 100 and, when reached, stops only new buys.

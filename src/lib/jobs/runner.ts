@@ -9,8 +9,9 @@ import { claimJobRun, failTimedOutRuns, finishJobRun } from "@/lib/state/jobs";
 import { queueAlert } from "./alerts";
 import type { JobDeps, JobRun } from "./context";
 import { holdsLease, leaseGroupOf } from "./lease";
+import { roundBlocked } from "./handlers/decide";
 import { JOB_HANDLERS } from "./registry";
-import { CATCHUP_SLOTS, DECIDE_STAGES, MONITOR_SLOTS, STAGE_BUDGET_MS, roundSlot, type JobName, type JobResult } from "./types";
+import { CATCHUP_SLOTS, DECIDE_STAGES, MONITOR_SLOTS, STAGE_BUDGET_MS, roundOfSlot, roundSlot, type JobName, type JobResult } from "./types";
 
 type Claimed = Omit<JobRun, "recon" | "deadline">;
 
@@ -59,6 +60,10 @@ export async function claimJob(name: JobName, slot: string | undefined, deps: Jo
   const now = deps.clock.now();
   const tradingDate = tradingDateNY(now);
   const useSlot = slot ?? (await resolveSlot(name, now, deps.db, deps.env.INTRADAY_ROUNDS));
+  if (name === "decide-intraday" && slot === undefined) { // a trigger that cannot start a round must not use up one of its stage slots
+    const round = roundOfSlot(useSlot);
+    if (round !== null && (await roundBlocked(deps, tradingDate, round))) return { claimed: false };
+  }
   const c = await claimJobRun(deps.db, { jobName: name, tradingDate, slot: useSlot, at: now });
   if (!c.claimed) return { claimed: false };
   let isTradingDay = false;
