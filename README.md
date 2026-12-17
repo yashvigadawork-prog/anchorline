@@ -5,7 +5,7 @@ An automated US-stock **paper trading** system (Alpaca paper account only, no re
 **Live dashboard:** https://anchorline-orcin.vercel.app
 (three views: Overview, Karthik, and a view for each of 14 illustrative families)
 
-Pilot window: 14 to 18 December 2026. From 17 December the system is set to keep running after 18 December: positions are no longer force-sold on the last pilot day, and every trade is still sold within 3 trading days.
+Pilot window: 17 to 23 December 2026 (five trading days: 17, 18, 21, 22, 23; the market is closed on 19 and 20 December). The original window of 14 to 18 December was moved because the submission date moved; no trade was placed on 14 to 16 December. Every position is held for at most 2 trading days (stricter than the 3-day rule) and everything is sold by the close on 23 December.
 
 ## What it does each trading day
 | Time (UTC) | Job | What happens |

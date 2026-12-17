@@ -30,7 +30,7 @@ export default function Home() {
           <Loaded k="overview">
             {(o) => (
               <BalanceCard label="Portfolio value" value={o.head.equity} usd={o.head.started ? o.head.returnUsd : null} pct={o.head.returnPct}
-                note={o.startAt ? `Since ${istDay(o.startAt)}` : "The pilot starts on 14 Dec 2026."} trend={o.points.map((p) => p.equity)} />
+                note={o.startAt ? `Since ${istDay(o.startAt)}` : "The pilot starts on 17 Dec 2026."} trend={o.points.map((p) => p.equity)} />
             )}
           </Loaded>
         </Suspense>

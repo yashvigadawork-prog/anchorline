@@ -15,6 +15,7 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
     "db:floor": "tsx scripts/set-quality-floor.ts",
+    "db:hold": "tsx scripts/set-hold-days.ts",
     "evals": "tsx scripts/run-evals.ts",
     "check-mail": "tsx scripts/check-mail.ts",
     "check-live": "tsx scripts/check-live.ts"

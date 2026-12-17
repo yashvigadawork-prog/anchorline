@@ -7,6 +7,7 @@ import { queueMail } from "@/lib/email/confirm";
 import type { OutgoingEmail } from "@/lib/email/types";
 import type { JobDeps } from "@/lib/jobs/context";
 import { tradingDateNY } from "@/lib/market/calendar";
+import { loadCalendar } from "@/lib/jobs/trading";
 
 const START_EQUITY = 100_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -17,10 +18,12 @@ const istDate = (d: Date) => d.toLocaleDateString("en-GB", { timeZone: IST, day:
 const istTime = (d: Date) => d.toLocaleString("en-GB", { timeZone: IST, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 const FOOT = "Paper trading exercise. Nothing here is investment advice.";
 
-export function subjectFor(tradingDate: string, start: string, end: string): string {
+export function subjectFor(tradingDate: string, start: string, end: string, tradingDays?: readonly string[]): string {
   const d = new Date(`${tradingDate}T12:00:00Z`);
-  const dayNo = Math.round((d.getTime() - new Date(`${start}T12:00:00Z`).getTime()) / DAY_MS) + 1;
-  const tag = tradingDate >= start && tradingDate <= end ? `Day ${dayNo} of 5` : "Extra day";
+  // With the trading calendar the count skips weekends; without it (tests, no calendar) it falls back to calendar days.
+  const dayNo = tradingDays ? tradingDays.filter((x) => x >= start && x <= tradingDate).length : Math.round((d.getTime() - new Date(`${start}T12:00:00Z`).getTime()) / DAY_MS) + 1;
+  const total = tradingDays ? tradingDays.filter((x) => x >= start && x <= end).length : 5;
+  const tag = tradingDate >= start && tradingDate <= end ? `Day ${dayNo} of ${total}` : "Extra day";
   return `Anchorline Pilot: Daily Report, ${istDate(d)} (${tag})`;
 }
 
@@ -29,7 +32,7 @@ const tradeLine = (t: typeof trades.$inferSelect) => {
   return `- ${t.ticker}: ${t.entry_qty ?? "?"} shares${t.entry_price ? ` at ${usd(t.entry_price)}` : ""}. Reason: ${(t.entry_reason ?? "").slice(0, 400)}${snap?.newsUrl ? ` Source: ${snap.newsUrl}` : ""}`;
 };
 
-export async function buildDailyReport(db: Db, x: { tradingDate: string; now: Date; pilotStart: string; pilotEnd: string }): Promise<OutgoingEmail> {
+export async function buildDailyReport(db: Db, x: { tradingDate: string; now: Date; pilotStart: string; pilotEnd: string; tradingDays?: readonly string[] }): Promise<OutgoingEmail> {
   const { tradingDate, now } = x;
   const since = (await db.select({ at: emails.sent_at }).from(emails).where(and(eq(emails.category, "daily_report"), sql`${emails.sent_at} IS NOT NULL`)).orderBy(desc(emails.sent_at)).limit(1))[0]?.at ?? new Date(0);
   const snaps = await db.select().from(portfolio_snapshots).where(sql`${portfolio_snapshots.trading_date} IS NOT NULL`).orderBy(desc(portfolio_snapshots.taken_at)).limit(40);
@@ -114,14 +117,15 @@ export async function buildDailyReport(db: Db, x: { tradingDate: string; now: Da
   L.push("", FOOT);
   const text = L.join("\n").trim();
   const html = `<html><body style="font-family:Arial,sans-serif;max-width:680px;white-space:pre-wrap;line-height:1.45">${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</body></html>`;
-  return { to: "report", subject: subjectFor(tradingDate, x.pilotStart, x.pilotEnd), text, html };
+  return { to: "report", subject: subjectFor(tradingDate, x.pilotStart, x.pilotEnd, x.tradingDays), text, html };
 }
 
 /** Stores the report as a queued outbound row (one per day). sendQueued sends it; email-intake retries every 5 minutes. */
 export async function queueDailyReport(deps: JobDeps, tradingDate: string, now: Date): Promise<boolean> {
   const exists = await deps.db.select().from(emails).where(and(eq(emails.category, "daily_report"), eq(emails.trading_date, tradingDate))).limit(1);
   if (exists.length) return false;
-  const r = await buildDailyReport(deps.db, { tradingDate, now, pilotStart: deps.env.PILOT_START_DATE ?? tradingDate, pilotEnd: deps.env.PILOT_END_DATE ?? tradingDate });
+  const tradingDays = (await loadCalendar(deps, now).catch(() => [])).map((d) => d.date);
+  const r = await buildDailyReport(deps.db, { tradingDate, now, pilotStart: deps.env.PILOT_START_DATE ?? tradingDate, pilotEnd: deps.env.PILOT_END_DATE ?? tradingDate, tradingDays: tradingDays.length ? tradingDays : undefined });
   await queueMail(deps.db, { key: `report-${tradingDate}`, to: "report", subject: r.subject, text: r.text, category: "daily_report", at: now, tradingDate });
   return true;
 }

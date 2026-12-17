@@ -44,7 +44,7 @@ export default async function FamilyPage({ params }: PageProps<"/family/[n]">) {
             <div className="space-y-6">
               <div className="grid gap-3 lg:grid-cols-[1.3fr_1fr]">
                 <BalanceCard label={`Family ${n}'s value today`} value={f.value} usd={f.started ? f.gain : null} pct={f.started ? f.gainPct : null}
-                  note={f.started ? `Started at ${money(f.startValue)}` : "The pilot starts on 14 Dec 2026."} trend={f.series.map((p) => p.value)} />
+                  note={f.started ? `Started at ${money(f.startValue)}` : "The pilot starts on 17 Dec 2026."} trend={f.series.map((p) => p.value)} />
                 <div className="tile">
                   <h3 className="mb-3 font-semibold">Your share of the pool</h3>
                   <Donut center={`${f.fam.share}%`} sub="yours" format={(v) => `${v}%`}

@@ -195,7 +195,13 @@ describe("daily report (11.1)", () => {
     for (const sec of ["1. HEADLINE", "2. WHAT HAPPENED", "3. PLAN FOR TONIGHT", "4. OPEN POSITIONS", "5. RULES IN FORCE", "6. EMAILS RECEIVED", "7. SOURCE TRUST", "8. RUNNING COST", "9. PROBLEMS"]) expect(r.text).toContain(sec);
     expect(r.text).toContain("Nothing here is investment advice");
   });
-  it("subject says Extra day outside 14 to 18 Dec", () => expect(subjectFor("2026-12-21", "2026-12-14", "2026-12-18")).toContain("Extra day"));
+  it("subject says Extra day outside the window", () => expect(subjectFor("2026-12-24", "2026-12-17", "2026-12-23")).toContain("Extra day"));
+  it("subject counts trading days across a weekend (17 to 23 Dec)", () => {
+    const cal = ["2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"];
+    expect(subjectFor("2026-12-17", "2026-12-17", "2026-12-23", cal)).toContain("Day 1 of 5");
+    expect(subjectFor("2026-12-21", "2026-12-17", "2026-12-23", cal)).toContain("Day 3 of 5");
+    expect(subjectFor("2026-12-23", "2026-12-17", "2026-12-23", cal)).toContain("Day 5 of 5");
+  });
   it("email-intake queues and sends the report once, and a send failure retries next run", async () => {
     const w = await setup("2026-12-14T13:35:00Z");
     w.mailer.failNextSends = 1;

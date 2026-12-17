@@ -473,3 +473,7 @@ Stress: one source with ten full primary losses in one day goes 0.90 → about 0
 Spec 9.7 stops a link check at once when a site refuses our visit. From the online server, the wire sites (PR Newswire, Business Wire) answer HTTP 403, which rejected every candidate on 17 Dec. With Yashvi's approval, after a plain HTTP 403 only, the check reads the same public page through Exa (a page-reading service). It is never used after a robots.txt refusal, login wall, CAPTCHA or 404, and the page must still open and name the company. At most 20 Exa reads per run.
 
 A later in-session round also re-checks earlier same-day candidates whose link failed only for a temporary reason (HTTP 403, 429, 5xx, timeout). A page that did not name the company, a robots refusal, a login wall or a 404 is never retried. The same checks and risk rules apply. (Added 18 Dec 2026 at Yashvi's request.)
+
+## Note on the window and the 2-day hold (approved 18 Dec 2026)
+
+The pilot window moved to 17 to 23 Dec 2026 (the submission date moved). `max_hold_trading_days` is now 2 (rule version created by `npm run db:hold`): stricter than the 3-day rule H3, it frees position slots sooner so more trades can complete. `PILOT_END_DATE` is 2026-12-23 with `CLOSE_ALL_AT_PILOT_END=true`. Reason: a dry run of the real AI on 17 Dec candidates gave about 5 buys a day; with 10 open positions the slots, not the news, limited the count.
