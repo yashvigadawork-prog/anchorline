@@ -471,3 +471,5 @@ Stress: one source with ten full primary losses in one day goes 0.90 → about 0
 ## Note on blocked news pages (approved 17 Dec 2026)
 
 Spec 9.7 stops a link check at once when a site refuses our visit. From the online server, the wire sites (PR Newswire, Business Wire) answer HTTP 403, which rejected every candidate on 17 Dec. With Yashvi's approval, after a plain HTTP 403 only, the check reads the same public page through Exa (a page-reading service). It is never used after a robots.txt refusal, login wall, CAPTCHA or 404, and the page must still open and name the company. At most 20 Exa reads per run.
+
+A later in-session round also re-checks earlier same-day candidates whose link failed only for a temporary reason (HTTP 403, 429, 5xx, timeout). A page that did not name the company, a robots refusal, a login wall or a 404 is never retried. The same checks and risk rules apply. (Added 18 Dec 2026 at Yashvi's request.)

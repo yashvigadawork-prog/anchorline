@@ -239,7 +239,8 @@ export async function verifyLink(rawUrl: string, expect: { ticker: string; compa
   };
 
   const hit = await deps.cache.latest(url, new Date(now.getTime() - CACHE_TTL_MS));
-  if (hit && (hit.status !== "timeout" || now.getTime() - hit.fetched_at.getTime() < TIMEOUT_CACHE_TTL_MS)) {
+  const soft = hit && (hit.status === "timeout" || (hit.status === "blocked" && hit.reason === "http_403")); // may succeed on a second try
+  if (hit && (!soft || now.getTime() - hit.fetched_at.getTime() < TIMEOUT_CACHE_TTL_MS)) {
     const httpStatus = hit.status === "ok" || hit.status === "thin" ? 200 : hit.status === "not_found" ? 404 : null;
     return finish({ status: hit.status, reason: hit.reason ?? hit.status, httpStatus, text: "", method: hit.method }, true, hit.excerpt ?? "", hit.content_hash);
   }

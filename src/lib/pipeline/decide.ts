@@ -1,6 +1,6 @@
 // Decide pipeline, stages 3 to 5 (ARCHITECTURE 14.3): shortlist (score, market data, link check, evidence) and propose
 // (Prompt B, Prompt C, code filters). The AI proposes; planEntries (risk engine) decides. Stage results live in cycles.shortlist.
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, lt } from "drizzle-orm";
 import type { JobDeps, JobRun } from "@/lib/jobs/context";
 import { cycles, events, news_items, risk_events, sources, trades } from "@/lib/db/schema";
 import { dbFetchCache, FetchBudget, recordLinkCheck, verifyLink } from "@/lib/news/links";
@@ -16,6 +16,8 @@ import type { PlannedEntry } from "@/lib/risk/plan";
 import { computeQuantScore, pricedInThreshold, scoreThreshold } from "./score";
 
 export const DEEP_CHECK_CAP = 15;
+/** Link failures worth a second try in a later round: the site refused or timed out. Never robots, walls, 404 or a page that lacks the company. */
+export const RETRY_LINK = /\((http_(403|429|5\d\d)|timeout|network|FETCH_RUN_CAP)\)/;
 export const TARGET_TRADES = 20;
 
 export interface ShortCandidate {
@@ -34,9 +36,22 @@ function sessionsLeft(calendar: TradingDay[], today: string, end: string): numbe
 
 export async function shortlistStage(run: JobRun, deps: JobDeps, cycleId: number, rules: ActiveRules, calendar: TradingDay[], previousClose: Date, priority: string[] = []): Promise<{ count: number }> {
   const { db, broker, clock } = deps;
-  const evs = await db.select({ e: events, n: news_items, s: sources }).from(events)
+  const bullishFrom = (cycleIds: number[]) => db.select({ e: events, n: news_items, s: sources }).from(events)
     .innerJoin(news_items, eq(events.news_item_id, news_items.id)).innerJoin(sources, eq(news_items.source_id, sources.id))
-    .where(and(eq(news_items.cycle_id, cycleId), eq(events.direction, "bullish"), eq(events.confirmed, true)));
+    .where(and(inArray(news_items.cycle_id, cycleIds), eq(events.direction, "bullish"), eq(events.confirmed, true)));
+  const evs = await bullishFrom([cycleId]);
+  // A later round also gives an earlier same-day candidate a second look when its link failed only for a temporary reason.
+  const [thisCycle] = await db.select().from(cycles).where(eq(cycles.id, cycleId));
+  if ((thisCycle?.round ?? 1) > 1) {
+    const earlier = (await db.select({ id: cycles.id }).from(cycles).where(and(eq(cycles.trading_date, thisCycle.trading_date ?? run.tradingDate), lt(cycles.round, thisCycle.round)))).map((c) => c.id);
+    if (earlier.length) {
+      const failed = (await db.select({ t: risk_events.ticker, d: risk_events.detail }).from(risk_events).where(and(inArray(risk_events.cycle_id, earlier), eq(risk_events.rule_id, "link")))).filter((r) => RETRY_LINK.test(r.d ?? ""));
+      const active = new Set((await db.select({ t: trades.ticker }).from(trades).where(inArray(trades.status, ["planned", "submitted", "open", "closing"]))).map((r) => r.t));
+      const retry = new Set(failed.map((r) => r.t).filter((t): t is string => !!t && !active.has(t)));
+      const have = new Set(evs.map((x) => x.e.id));
+      if (retry.size) evs.push(...(await bullishFrom(earlier)).filter((x) => retry.has(x.e.ticker) && !have.has(x.e.id)));
+    }
+  }
   const tickers = [...new Set(evs.map((x) => x.e.ticker))];
   const [prices, bars] = tickers.length ? await Promise.all([broker.getLatestPrices(tickers), broker.getDailyBars(tickers, 20)]) : [{}, {}];
   const rows = await db.select({ s: trades.status }).from(trades);

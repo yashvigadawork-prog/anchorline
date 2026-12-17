@@ -157,6 +157,39 @@ describe("a second round reads only new news, and its buy can go later in the se
   });
 });
 
+describe("a later round re-checks earlier candidates whose link failed only for a temporary reason", () => {
+  const URL1 = "https://www.sec.gov/Archives/edgar/data/1/x.htm";
+  const cacheRow = (w: Awaited<ReturnType<typeof world>>, status: string, reason: string, excerpt: string) =>
+    w.db.insert(s.fetch_cache).values({ url: canonicalUrl(URL1)!, method: "plain", status, reason, content_hash: "h", excerpt, fetched_at: w.clock.now() } as never);
+  async function twoRounds(firstStatus: string, firstReason: string, firstExcerpt: string) {
+    const w = await world();
+    w.deps.llm = llm(w.db);
+    const items = [item(1, "AAPL", "2026-12-15T11:00:00Z")];
+    w.deps.news = { primaries: [{ id: "stub", tier: 1, fetchSince: async () => ({ status: "ok", items }) }], fallbacks: [] } as never;
+    await cacheRow(w, firstStatus, firstReason, firstExcerpt);
+    for (const slot of ["sync", "extract-1", "shortlist"]) await decideHandler(await w.run("decide", slot), w.deps);
+    const [c1] = await w.db.select().from(s.cycles).where(eq(s.cycles.round, 1));
+    expect(c1.status).toBe("quiet");
+    w.clock.set(new Date("2026-12-15T16:30:00Z")); // the site now answers; no new news has arrived
+    await cacheRow(w, "ok", "ok", "AAPL announces raised guidance");
+    for (const slot of ["r2-sync", "r2-extract-1", "r2-shortlist", "r2-plan"]) await decideIntradayHandler(await w.run("decide-intraday", slot), w.deps);
+    return w;
+  }
+  it("HTTP 403 in round 1: round 2 checks the same story again and plans the buy", async () => {
+    const w = await twoRounds("blocked", "http_403", "");
+    const [c2] = await w.db.select().from(s.cycles).where(eq(s.cycles.round, 2));
+    expect(c2.status).toBe("ready");
+    const t = await w.db.select().from(s.trades);
+    expect(t.map((x) => [x.ticker, x.status])).toEqual([["AAPL", "planned"]]);
+  });
+  it("a page that did not name the company is not retried", async () => {
+    const w = await twoRounds("ok", "ok", "MSFT announces raised guidance");
+    const [c2] = await w.db.select().from(s.cycles).where(eq(s.cycles.round, 2));
+    expect(c2.status).toBe("quiet");
+    expect(await w.db.select().from(s.trades)).toHaveLength(0);
+  });
+});
+
 describe("round slots and the dashboard", () => {
   it("triggers before the open or after the cutoff do not use up a round's stage slots", async () => {
     const w = await world({ INTRADAY_ROUNDS: 2 }, "2026-12-15T13:00:00Z");
