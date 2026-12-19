@@ -5,6 +5,7 @@ import type { Db } from "@/lib/db/client";
 import { events, news_items } from "@/lib/db/schema";
 import type { LlmClient } from "@/lib/llm/types";
 import { collectNews, saveNewsItems } from "@/lib/news/collect";
+import { enrichSecFilings } from "@/lib/news/sec-filing";
 import { loadSources } from "@/lib/news/trust";
 import { toAiSafeText } from "@/lib/news/text";
 import type { NewsSource } from "@/lib/news/types";
@@ -14,9 +15,9 @@ import { queueAlert } from "../jobs/alerts";
 
 export type StageOutcome = { status: "done" } | { status: "more"; left: number } | { status: "quiet"; reason: string } | { status: "failed"; reason: string };
 export interface StageArgs { cycleId: number; tradingDate: string; llmRunId: string; deadline: Date; previousClose: Date; isTradingDay: boolean; onlyNew?: boolean }
-export interface StageDeps { db: Db; llm: LlmClient | null; now: () => Date; news: { primaries: NewsSource[]; fallbacks: NewsSource[] } }
+export interface StageDeps { db: Db; llm: LlmClient | null; now: () => Date; news: { primaries: NewsSource[]; fallbacks: NewsSource[] }; secUserAgent?: string; fetch?: typeof fetch }
 
-export const MAX_ITEMS_PER_CYCLE = 120;
+export const MAX_ITEMS_PER_CYCLE = 240;
 const PARALLEL = 4;
 
 export async function collectStage(a: StageArgs, d: StageDeps): Promise<StageOutcome> {
@@ -38,6 +39,8 @@ export async function collectStage(a: StageArgs, d: StageDeps): Promise<StageOut
       if (id !== undefined) await d.db.update(news_items).set({ cycle_id: a.cycleId, extract_status: "dropped", extract_reason: "supporting" }).where(eq(news_items.id, id));
     }
   }
+  // SEC 8-Ks arrive as bare notices; read each filing page so the AI sees the items and the press release (needs SEC_USER_AGENT).
+  await enrichSecFilings(d.db, a.cycleId, { fetch: d.fetch, userAgent: d.secUserAgent, now: d.now, deadline: a.deadline, previousClose: a.previousClose }).catch(() => 0);
   if (col.verdict === "no_news_collected") {
     await queueAlert(d.db, { key: "no-news", subject: "No news could be collected", text: col.reportLine, at: d.now() });
     return { status: "quiet", reason: "no_news_collected" };

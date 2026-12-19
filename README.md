@@ -43,6 +43,7 @@ When a trade closes, the trust score of the news source behind it moves up or do
 - Since 16 December, daily reports go to the report address for the group, not a test address.
 - Automated tests cover the rules using simulated broker, AI and email. A simulated week (14 to 18 December, with and without in-session rounds) passes. The real-AI quality evaluation (72 written cases, including prompt-injection attempts) passed every case on 17 December.
 - Not yet run: a live end-to-end email rule change from the verified sender, and any in-session round on the live system.
+- SEC 8-K filings are read in full (item codes and press release text) so they can become news events; routine filings are dropped in code.
 - Known limit of the Karthik check: the system obeys only mail whose From line is exactly the configured Karthik address and which passes the sender authentication checks. The operator could not send a test mail from that address, so this path is proven in tests only. If mail reaches the system through a group that rewrites the From line, it is ignored by design.
 
 ## Plain statement about the AI service

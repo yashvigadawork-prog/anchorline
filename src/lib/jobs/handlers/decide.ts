@@ -58,7 +58,7 @@ async function runCycle(run: Parameters<JobHandler>[0], deps: Parameters<JobHand
 
   const prior = [...calendar].filter((d) => d.closeUtc < clock.now()).pop();
   const a: StageArgs = { cycleId: cy.id, tradingDate: run.tradingDate, llmRunId: `cycle-${cy.id}`, deadline: run.deadline, previousClose: prior?.closeUtc ?? new Date(clock.now().getTime() - 24 * 3600_000), isTradingDay: true, onlyNew: round > 1 };
-  const sd: StageDeps = { db, llm: deps.llm, now: () => clock.now(), news: deps.news };
+  const sd: StageDeps = { db, llm: deps.llm, now: () => clock.now(), news: deps.news, secUserAgent: deps.env.SEC_USER_AGENT };
   const finalSlot = run.slot.endsWith("extract-4") || run.slot.startsWith("catchup");
 
   if (cy.stage === "sync") { await set("collect"); }

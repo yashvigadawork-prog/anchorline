@@ -477,3 +477,7 @@ A later in-session round also re-checks earlier same-day candidates whose link f
 ## Note on the window and the 2-day hold (approved 18 Dec 2026)
 
 The pilot window moved to 17 to 23 Dec 2026 (the submission date moved). `max_hold_trading_days` is now 2 (rule version created by `npm run db:hold`): stricter than the 3-day rule H3, it frees position slots sooner so more trades can complete. `PILOT_END_DATE` is 2026-12-23 with `CLOSE_ALL_AT_PILOT_END=true`. Reason: a dry run of the real AI on 17 Dec candidates gave about 5 buys a day; with 10 open positions the slots, not the news, limited the count.
+
+## Note on reading SEC 8-K filings (approved 19 Dec 2026)
+
+The SEC daily index only says "Form 8-K filed", so no filing could become an event. The collect stage now reads each filing page on sec.gov (declared User-Agent, one request at a time with a short pause): item codes, accepted time and, for items 1.01, 2.01, 2.02, 7.01 and 8.01, the press release or filing text. Code drops, without an AI call, filings accepted before the previous close and filings with only routine items. The AI, score line, link check and risk rules are unchanged. The SEC source now returns up to 400 filings per run because the daily index is in company-name order.

@@ -15,6 +15,8 @@ import type { FetchOutcome, NewsItem, NewsSource } from "../types";
 import { makeItem, outcomeFor, outcomeFromError, retrying, type SourceDeps } from "./common";
 
 const BASE = "https://www.sec.gov";
+/** The daily index lists companies A to Z, so the shared per-source cap of 60 would only ever reach names starting with A or B. */
+export const SEC_ITEM_LIMIT = 400;
 const FORMS = new Set(["8-K"]); // amendments (8-K/A) rarely carry a new event
 /** Loop cap: never read more than this many daily index files in one run (a long weekend is 4). */
 export const SEC_MAX_INDEX_DAYS = 5;
@@ -101,7 +103,7 @@ export class SecEdgarSource implements NewsSource {
       for (const day of days) {
         const text = await this.#get(`/Archives/edgar/daily-index/${quarterOf(day)}/company.${day.replace(/-/g, "")}.idx`, opts.signal);
         for (const f of parseCompanyIndex(text)) {
-          if (items.length >= opts.limit) break;
+          if (items.length >= Math.max(opts.limit, SEC_ITEM_LIMIT)) break;
           const ticker = tickers.get(f.cik);
           if (!FORMS.has(f.form) || !ticker) continue; // no ticker: not a listed stock we can trade
           const item = makeItem({
